@@ -1,0 +1,3 @@
+export default function BrandsSection() {
+  return <section className="brands-section" id="brands"><div className="wrap brands-inner"><div className="brands-label"><div className="eyebrow"><span/> OUR PRODUCT NETWORK</div><p>Good work starts<br/>with good people.</p></div><div className="brand-logos" aria-label="Illustrative brand names"><span className="wordmark bosch">NORDEN</span><span className="wordmark makita">VOLTEX</span><span className="wordmark stanley">FORGE</span><span className="wordmark dewalt">AXION</span><span className="wordmark festool">FORTA</span></div><small className="brand-note">Illustrative brand names</small></div></section>
+}
