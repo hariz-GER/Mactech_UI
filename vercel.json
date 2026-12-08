@@ -1,0 +1,8 @@
+{
+  "rewrites": [
+    { "source": "/admin", "destination": "/" },
+    { "source": "/admin/(.*)", "destination": "/" },
+    { "source": "/quotations", "destination": "/" },
+    { "source": "/quotations/(.*)", "destination": "/" }
+  ]
+}

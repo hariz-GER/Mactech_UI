@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
 import { Bot, ArrowUpRight, ArrowUp, MessageCircle, Plus, Sparkles, X } from 'lucide-react'
-import { products } from '../data/products'
 
 const quickPrompts = ['Help me find a product', 'I need a quote', 'Talk to an engineer']
 
@@ -17,7 +16,7 @@ function findCategory(text) {
   return matches.find(([, pattern]) => pattern.test(value))?.[0]
 }
 
-function answerFor(text) {
+function answerFor(text, products) {
   const value = text.toLowerCase()
   const wantsQuote = /quote|quotation|enquir|price|pricing|availability|buy|purchase/.test(value)
   const category = findCategory(value)
@@ -33,7 +32,7 @@ function answerFor(text) {
   return { text: 'I can help you find cutting tools, power tools, storage, conveyors, adhesives and safety equipment. Tell me what you’re working on, or name a product or SKU.' }
 }
 
-export default function AssistantWidget({ onAddToEnquiry, onOpenEnquiry, onBrowseCategory }) {
+export default function AssistantWidget({ products, onAddToEnquiry, onOpenEnquiry, onBrowseCategory }) {
   const [open, setOpen] = useState(false)
   const [input, setInput] = useState('')
   const [messages, setMessages] = useState([{ id: 1, role: 'assistant', text: 'Hi, I’m the Mactech product assistant. Tell me what you’re looking for or ask for help with an enquiry.' }])
@@ -54,7 +53,7 @@ export default function AssistantWidget({ onAddToEnquiry, onOpenEnquiry, onBrows
   function sendMessage(text = input) {
     const question = text.trim()
     if (!question) return
-    const result = answerFor(question)
+    const result = answerFor(question, products)
     setMessages(current => [...current, { id: Date.now(), role: 'user', text: question }, { id: Date.now() + 1, role: 'assistant', ...result }])
     setInput('')
   }

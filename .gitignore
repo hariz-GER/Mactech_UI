@@ -1,8 +1,9 @@
+.env.local
+.env
+.venv/
 node_modules/
 dist/
-.env
-.env.*
-!.env.example
-.DS_Store
-*.log
-.vercel
+.vercel/
+__pycache__/
+*.py[cod]
+backend/mactech.db
