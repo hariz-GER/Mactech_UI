@@ -11,7 +11,13 @@ async function request(path, options = {}) {
     throw new Error('Could not reach the backend. Check that the API is deployed and VITE_API_URL is set.')
   }
   const data = response.status === 204 ? null : await response.json().catch(() => null)
-  if (!response.ok) throw new Error(data?.detail || `Request failed (${response.status})`)
+  if (!response.ok) {
+    const detail = data?.detail
+    const message = Array.isArray(detail)
+      ? detail.map(issue => `${Array.isArray(issue.loc) ? issue.loc.slice(1).join('.') : 'Field'}: ${issue.msg || 'is invalid'}`).join('; ')
+      : typeof detail === 'string' ? detail : `Request failed (${response.status})`
+    throw new Error(message)
+  }
   return data
 }
 
