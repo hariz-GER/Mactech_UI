@@ -12,7 +12,7 @@ from typing import Literal
 from fastapi import Depends, FastAPI, Header, HTTPException, status
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, ConfigDict, EmailStr, Field
-from sqlalchemy import DateTime, ForeignKey, Integer, Numeric, String, Text, create_engine, select
+from sqlalchemy import DateTime, ForeignKey, Integer, Numeric, String, Text, create_engine, select, text
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column, relationship, sessionmaker
 
 
@@ -42,7 +42,7 @@ class Product(Base):
     price: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False, default=0)
     code: Mapped[str] = mapped_column(String(80), nullable=False, unique=True, index=True)
     badge: Mapped[str | None] = mapped_column(String(80), nullable=True)
-    image: Mapped[str] = mapped_column(String(220), nullable=False)
+    image: Mapped[str] = mapped_column(Text, nullable=False)
     description: Mapped[str] = mapped_column(Text, nullable=False, default="")
     active: Mapped[bool] = mapped_column(default=True, nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
@@ -78,7 +78,7 @@ class ProductPayload(BaseModel):
     price: Decimal = Field(ge=0, max_digits=12, decimal_places=2)
     code: str = Field(min_length=2, max_length=80)
     badge: str | None = Field(default=None, max_length=80)
-    image: str = Field(min_length=3, max_length=220)
+    image: str = Field(min_length=3, max_length=1_000_000)
     description: str = Field(default="", max_length=5000)
     active: bool = True
 
@@ -165,6 +165,9 @@ app.add_middleware(CORSMiddleware, allow_origins=origins, allow_credentials=Fals
 @app.on_event("startup")
 def initialize_database():
     Base.metadata.create_all(engine)
+    if engine.dialect.name == "postgresql":
+        with engine.begin() as connection:
+            connection.execute(text("ALTER TABLE products ALTER COLUMN image TYPE TEXT"))
     with SessionLocal() as db:
         if db.scalar(select(Product.id).limit(1)) is None:
             samples = [

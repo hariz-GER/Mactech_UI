@@ -24,4 +24,7 @@ export const products = [
   { id: 6, name: 'Impact-Resistant Safety Helmet', category: 'Safety Equipment', brand: 'FORTA', price: '₹890', code: 'SE-11024', badge: null, image: 'photo-1581092921461-eab62e97a780' },
 ]
 
-export const imageUrl = (id, width = 900) => `https://images.unsplash.com/${id}?auto=format&fit=crop&w=${width}&q=85`
+export const imageUrl = (id, width = 900) => {
+  if (/^(data:image\/|https?:\/\/)/i.test(id || '')) return id
+  return `https://images.unsplash.com/${id}?auto=format&fit=crop&w=${width}&q=85`
+}
