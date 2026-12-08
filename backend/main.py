@@ -210,7 +210,7 @@ def create_inquiry(payload: InquiryPayload, db: Session = Depends(get_db)):
 @app.get("/api/quotations")
 def public_quotations(db: Session = Depends(get_db)):
     inquiries = db.scalars(select(Inquiry).order_by(Inquiry.created_at.desc(), Inquiry.id.desc()).limit(100)).all()
-    return [{"id": inquiry.id, "status": inquiry.status,
+    return [{"id": inquiry.id, "name": inquiry.name, "status": inquiry.status,
              "created_at": inquiry.created_at.isoformat() if inquiry.created_at else None,
              "items": [{"name": item.product_name, "code": item.product_code, "quantity": item.quantity}
                        for item in inquiry.items]} for inquiry in inquiries]
