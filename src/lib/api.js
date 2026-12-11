@@ -37,6 +37,7 @@ export const api = {
   }),
   deleteProduct: (token, id) => request(`/admin/products/${id}`, { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } }),
   inquiries: token => request('/admin/inquiries', { headers: { Authorization: `Bearer ${token}` } }),
+  adminAnalytics: token => request('/admin/analytics', { headers: { Authorization: `Bearer ${token}` } }),
   updateInquiry: (token, id, status) => request(`/admin/inquiries/${id}`, {
     method: 'PATCH', headers: { Authorization: `Bearer ${token}` }, body: JSON.stringify({ status }),
   }),

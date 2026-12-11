@@ -5,6 +5,7 @@ import json
 import os
 import secrets
 import time
+from collections import Counter
 from datetime import datetime, timezone
 from decimal import Decimal
 from typing import Literal
@@ -12,7 +13,7 @@ from typing import Literal
 from fastapi import Depends, FastAPI, Header, HTTPException, status
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, ConfigDict, EmailStr, Field
-from sqlalchemy import DateTime, ForeignKey, Integer, Numeric, String, Text, create_engine, select, text
+from sqlalchemy import DateTime, ForeignKey, Integer, Numeric, String, Text, create_engine, func, select, text
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column, relationship, sessionmaker
 
 
@@ -276,6 +277,55 @@ def delete_product(product_id: int, db: Session = Depends(get_db)):
 def admin_inquiries(db: Session = Depends(get_db)):
     inquiries = db.scalars(select(Inquiry).order_by(Inquiry.created_at.desc(), Inquiry.id.desc())).all()
     return [inquiry_dict(inquiry) for inquiry in inquiries]
+
+
+@app.get("/api/admin/analytics", dependencies=[Depends(require_admin)])
+def admin_analytics(db: Session = Depends(get_db)):
+    now = datetime.now(timezone.utc)
+    month_indexes = [now.year * 12 + now.month - 1 - offset for offset in range(5, -1, -1)]
+    month_keys = [f"{index // 12:04d}-{index % 12 + 1:02d}" for index in month_indexes]
+    monthly_counts = dict.fromkeys(month_keys, 0)
+    status_counts = dict.fromkeys(["new", "contacted", "quoted", "closed"], 0)
+    product_quantities = Counter()
+    product_requests = Counter()
+
+    products_count = db.scalar(select(func.count()).select_from(Product)) or 0
+    active_products_count = db.scalar(select(func.count()).select_from(Product).where(Product.active.is_(True))) or 0
+    inquiries = db.scalars(select(Inquiry)).all()
+    for inquiry in inquiries:
+        if inquiry.status in status_counts:
+            status_counts[inquiry.status] += 1
+        created_at = inquiry.created_at
+        if created_at:
+            if created_at.tzinfo is None:
+                created_at = created_at.replace(tzinfo=timezone.utc)
+            month_key = created_at.astimezone(timezone.utc).strftime("%Y-%m")
+            if month_key in monthly_counts:
+                monthly_counts[month_key] += 1
+        for item in inquiry.items:
+            key = (item.product_name, item.product_code)
+            product_quantities[key] += item.quantity
+            product_requests[key] += 1
+
+    monthly_inquiries = []
+    for month_key in month_keys:
+        month_date = datetime.strptime(month_key, "%Y-%m")
+        monthly_inquiries.append({"month": month_date.strftime("%b"), "year": month_date.year, "count": monthly_counts[month_key]})
+
+    popular_products = [
+        {"name": name, "code": code, "quantity": quantity, "requests": product_requests[(name, code)]}
+        for (name, code), quantity in product_quantities.most_common(5)
+    ]
+    return {
+        "product_count": products_count,
+        "active_product_count": active_products_count,
+        "inquiry_count": len(inquiries),
+        "new_inquiry_count": status_counts["new"],
+        "requested_product_count": len(product_quantities),
+        "status_counts": status_counts,
+        "monthly_inquiries": monthly_inquiries,
+        "popular_products": popular_products,
+    }
 
 
 @app.patch("/api/admin/inquiries/{inquiry_id}", dependencies=[Depends(require_admin)])
