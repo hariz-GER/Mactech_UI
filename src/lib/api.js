@@ -1,4 +1,6 @@
-const API_URL = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '')
+// In development, use Vite's same-origin proxy so the backend does not need
+// to allow browser CORS requests from the developer's machine.
+const API_URL = import.meta.env.DEV ? '' : (import.meta.env.VITE_API_URL || '').replace(/\/$/, '')
 
 async function request(path, options = {}) {
   let response
