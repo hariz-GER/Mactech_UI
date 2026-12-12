@@ -18,7 +18,7 @@ npm run preview
 
 ## Backend setup
 
-The API lives in `backend/` and serves the product catalog, stores quote enquiries, lists demo-safe quotation summaries publicly, and provides the admin endpoints. It creates its database tables and seeds the six starter products on first start. Local development uses SQLite by default; set `DATABASE_URL` to PostgreSQL for deployment.
+The API lives in `backend/` and serves the product catalog, stores quote enquiries, lists demo-safe quotation summaries publicly, and provides the admin endpoints. It creates its database tables and seeds the six starter products on first start. Local development uses SQLite by default; when started from the project root, it stores data in the local `mactech.db` file. That local database is separate from the deployed PostgreSQL database, so local enquiries will not appear in the deployed admin unless the local frontend is configured to use the same API.
 
 ```sh
 python -m venv .venv
@@ -29,7 +29,7 @@ uvicorn backend.main:app --reload --port 8000
 
 Set `ADMIN_EMAIL`, `ADMIN_PASSWORD`, and `ADMIN_TOKEN_SECRET` before starting the API to enable `/admin`. Use a long random token secret and a strong password. The admin bearer token expires after 12 hours. Set `CORS_ORIGINS` to the comma-separated list of frontend origins, such as `http://localhost:5173,https://mactech-ui.vercel.app`.
 
-In the frontend `.env.local`, set `VITE_API_URL=http://localhost:8000`. The live storefront reads products from the API; product edits made in `/admin` are saved in the database. Enquiries from the quote form are saved with their requested product quantities and can be managed in the admin panel. The public `/quotations` page lists reference numbers, dates, statuses and requested items; it does not expose customer contact details or notes.
+In the frontend `.env.local`, set `VITE_API_URL=http://localhost:8000`. The live storefront reads products from the API; product edits made in `/admin` are saved in the database. Products added to the enquiry shortlist stay in browser storage until the customer submits the quote form; submitted enquiries and their requested product quantities are saved in the API database and can be managed in the admin panel. The public `/quotations` page lists reference numbers, dates, statuses and requested items; it does not expose customer contact details or notes.
 
 ## Deployment
 
