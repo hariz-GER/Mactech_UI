@@ -111,7 +111,7 @@ export default function AdminPanel() {
     finally { setBusy(false) }
   }
   async function removeProduct(product) {
-    if (!window.confirm(`Hide ${product.name} from the storefront?`)) return
+    if (!window.confirm(`Permanently delete ${product.name} from the catalog?`)) return
     setBusy(true); setError('')
     try { await api.deleteProduct(token, product.id); await load(token) }
     catch (removeError) { setError(removeError.message) }

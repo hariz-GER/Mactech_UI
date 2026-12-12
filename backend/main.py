@@ -269,7 +269,7 @@ def delete_product(product_id: int, db: Session = Depends(get_db)):
     product = db.get(Product, product_id)
     if not product:
         raise HTTPException(status_code=404, detail="Product not found")
-    product.active = False
+    db.delete(product)
     db.commit()
 
 
