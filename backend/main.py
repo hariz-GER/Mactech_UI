@@ -6,11 +6,11 @@ import os
 import secrets
 import time
 from collections import Counter
-from datetime import datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 from typing import Literal
 
-from fastapi import Depends, FastAPI, Header, HTTPException, status
+from fastapi import Depends, FastAPI, Header, HTTPException, Query, status
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, ConfigDict, EmailStr, Field
 from sqlalchemy import DateTime, ForeignKey, Integer, Numeric, String, Text, create_engine, func, select, text
@@ -280,50 +280,91 @@ def admin_inquiries(db: Session = Depends(get_db)):
 
 
 @app.get("/api/admin/analytics", dependencies=[Depends(require_admin)])
-def admin_analytics(db: Session = Depends(get_db)):
-    now = datetime.now(timezone.utc)
-    month_indexes = [now.year * 12 + now.month - 1 - offset for offset in range(5, -1, -1)]
-    month_keys = [f"{index // 12:04d}-{index % 12 + 1:02d}" for index in month_indexes]
-    monthly_counts = dict.fromkeys(month_keys, 0)
+def admin_analytics(
+    start: date | None = Query(default=None),
+    end: date | None = Query(default=None),
+    db: Session = Depends(get_db),
+):
+    today = datetime.now(timezone.utc).date()
+    end_date = end or today
+    start_date = start or end_date - timedelta(days=6)
+    if start_date > end_date:
+        raise HTTPException(status_code=422, detail="Start date must be on or before end date")
+
+    start_at = datetime.combine(start_date, datetime.min.time(), tzinfo=timezone.utc)
+    end_at = datetime.combine(end_date + timedelta(days=1), datetime.min.time(), tzinfo=timezone.utc)
+    days = (end_date - start_date).days + 1
+    date_keys = [(start_date + timedelta(days=offset)).isoformat() for offset in range(days)]
+    daily_counts = dict.fromkeys(date_keys, 0)
+    daily_status_counts = {key: {"new": 0, "contacted": 0, "quoted": 0, "closed": 0} for key in date_keys}
     status_counts = dict.fromkeys(["new", "contacted", "quoted", "closed"], 0)
     product_quantities = Counter()
     product_requests = Counter()
+    category_quantities = Counter()
+    category_requests = Counter()
 
     products_count = db.scalar(select(func.count()).select_from(Product)) or 0
     active_products_count = db.scalar(select(func.count()).select_from(Product).where(Product.active.is_(True))) or 0
-    inquiries = db.scalars(select(Inquiry)).all()
+    inquiries = db.scalars(select(Inquiry).where(Inquiry.created_at >= start_at, Inquiry.created_at < end_at)).all()
+    companies = set()
+    general_inquiry_count = 0
     for inquiry in inquiries:
+        companies.add(inquiry.company.strip().casefold())
         if inquiry.status in status_counts:
             status_counts[inquiry.status] += 1
         created_at = inquiry.created_at
         if created_at:
             if created_at.tzinfo is None:
                 created_at = created_at.replace(tzinfo=timezone.utc)
-            month_key = created_at.astimezone(timezone.utc).strftime("%Y-%m")
-            if month_key in monthly_counts:
-                monthly_counts[month_key] += 1
-        for item in inquiry.items:
-            key = (item.product_name, item.product_code)
-            product_quantities[key] += item.quantity
-            product_requests[key] += 1
+            date_key = created_at.astimezone(timezone.utc).date().isoformat()
+            if date_key in daily_counts:
+                daily_counts[date_key] += 1
+                if inquiry.status in daily_status_counts[date_key]:
+                    daily_status_counts[date_key][inquiry.status] += 1
+        if not inquiry.items:
+            general_inquiry_count += 1
 
-    monthly_inquiries = []
-    for month_key in month_keys:
-        month_date = datetime.strptime(month_key, "%Y-%m")
-        monthly_inquiries.append({"month": month_date.strftime("%b"), "year": month_date.year, "count": monthly_counts[month_key]})
+    inquiry_ids = [inquiry.id for inquiry in inquiries]
+    requested_items = db.scalars(select(InquiryItem).where(InquiryItem.inquiry_id.in_(inquiry_ids))).all() if inquiry_ids else []
+    product_categories = {product.id: product.category for product in db.scalars(select(Product)).all()}
+    for item in requested_items:
+        key = (item.product_name, item.product_code)
+        product_quantities[key] += item.quantity
+        product_requests[key] += 1
+        category = product_categories.get(item.product_id, "Other")
+        category_quantities[category] += item.quantity
+        category_requests[category] += 1
+
+    daily_inquiries = [
+        {"date": key, "label": datetime.strptime(key, "%Y-%m-%d").strftime("%b %d"), "count": daily_counts[key], **daily_status_counts[key]}
+        for key in date_keys
+    ]
 
     popular_products = [
         {"name": name, "code": code, "quantity": quantity, "requests": product_requests[(name, code)]}
         for (name, code), quantity in product_quantities.most_common(5)
     ]
+    categories = [
+        {"category": name, "quantity": quantity, "requests": category_requests[name]}
+        for name, quantity in category_quantities.most_common()
+    ]
     return {
+        "start_date": start_date.isoformat(),
+        "end_date": end_date.isoformat(),
         "product_count": products_count,
         "active_product_count": active_products_count,
         "inquiry_count": len(inquiries),
         "new_inquiry_count": status_counts["new"],
+        "pending_inquiry_count": status_counts["new"] + status_counts["contacted"],
+        "quoted_inquiry_count": status_counts["quoted"],
+        "closed_inquiry_count": status_counts["closed"],
+        "requested_units": sum(item.quantity for item in requested_items),
         "requested_product_count": len(product_quantities),
+        "general_inquiry_count": general_inquiry_count,
+        "company_count": len(companies),
         "status_counts": status_counts,
-        "monthly_inquiries": monthly_inquiries,
+        "daily_inquiries": daily_inquiries,
+        "category_counts": categories,
         "popular_products": popular_products,
     }
 
